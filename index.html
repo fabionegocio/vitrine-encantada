@@ -4,24 +4,44 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vitrine Encantada</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-body{margin:0;font-family:Arial,sans-serif;background:#fffaf8;color:#593c4c}
-header{text-align:center;background:#f8e1eb;padding:35px 15px}
-h1{font-family:Georgia,serif;font-size:42px;color:#985675;margin:0}
+:root{--pink:#985675;--pale:#f8e1eb;--ink:#593c4c}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#fffaf8;color:var(--ink)}
+header{text-align:center;background:var(--pale);padding:35px 15px}
+h1{font-family:Georgia,serif;font-size:clamp(32px,6vw,44px);color:var(--pink);margin:0}
 header p{color:#80556a;font-size:18px}
-main{max-width:1050px;margin:auto;padding:25px 15px}
-h2{text-align:center;color:#985675}
+main{max-width:1100px;margin:auto;padding:25px 15px}
+h2{text-align:center;color:var(--pink)}
 nav{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:25px 0}
-button{border:1px solid #d9b2c4;background:white;color:#89516b;border-radius:22px;padding:10px 15px;cursor:pointer}
-button.active,button:hover{background:#985675;color:white}
+button,.buy{border:1px solid #d9b2c4;background:white;color:#89516b;border-radius:22px;padding:10px 15px;cursor:pointer;font-size:14px}
+button.active,button:hover{background:var(--pink);color:white}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
-.card{background:white;border:1px solid #f0dce5;border-radius:15px;padding:20px;text-align:center;box-shadow:0 3px 12px #0000000a}
-.emoji{font-size:48px}
-.card h3{color:#985675}
-.buy{display:inline-block;background:#985675;color:white;text-decoration:none;padding:11px 20px;border-radius:9px;margin-top:10px}
+.card{background:white;border:1px solid #f0dce5;border-radius:15px;padding:16px;text-align:center;box-shadow:0 3px 12px #0000000a}
+.card img{width:100%;height:190px;object-fit:contain;border-radius:10px;background:#fff8fb}
+.card h3{color:var(--pink);margin:12px 0 8px}
+.description{white-space:pre-wrap;line-height:1.45}
+.price{font-weight:bold;color:#75405b;font-size:19px}
+.buy{display:inline-block;background:var(--pink);color:white;text-decoration:none;padding:11px 20px;border-radius:9px;margin-top:10px}
 .buy:hover{background:#75405b}
-footer{text-align:center;padding:25px;color:#927c88}
 .notice{text-align:center;font-size:12px;color:#806e79;line-height:1.6;margin:30px auto;max-width:750px}
+footer{text-align:center;padding:25px;color:#927c88}
+.admin-toggle{display:block;margin:10px auto 25px}
+.panel{max-width:760px;margin:20px auto;padding:20px;background:#fff;border:1px solid #efd6e1;border-radius:15px}
+.panel h2{text-align:left}
+.field{display:block;margin:12px 0}
+.field label{display:block;font-size:14px;margin-bottom:6px;color:#75405b}
+input,textarea,select{width:100%;padding:11px;border:1px solid #d9b2c4;border-radius:8px;font:inherit;background:white;color:var(--ink)}
+textarea{min-height:90px;resize:vertical}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.primary{background:var(--pink);color:white}
+.danger{border-color:#b44;color:#a22}
+.hidden{display:none!important}
+.status{font-size:14px;margin:10px 0;min-height:20px}
+.admin-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f0dce5}
+.admin-item span{font-size:14px}
+@media(max-width:520px){.admin-item{align-items:flex-start;flex-direction:column}}
 </style>
 </head>
 <body>
@@ -40,39 +60,123 @@ footer{text-align:center;padding:25px;color:#927c88}
 <button data-cat="Cozinha">🍳 Cozinha</button>
 <button data-cat="Brinquedos">🧸 Brinquedos</button>
 </nav>
-<section class="grid" id="products">
-<article class="card" data-cat="Tecnologia">
-<div class="emoji">💻</div>
-<h3>Computador — Sugestão 1</h3>
-<p>Consulta as características e o preço na Amazon.</p>
-<a class="buy" href="https://link.amazon/B05MImDPk" target="_blank" rel="noopener">Ver na Amazon</a>
-</article>
-<article class="card" data-cat="Tecnologia">
-<div class="emoji">🖥️</div>
-<h3>Computador — Sugestão 2</h3>
-<p>Consulta as características e o preço na Amazon.</p>
-<a class="buy" href="https://link.amazon/B017dgaaV" target="_blank" rel="noopener">Ver na Amazon</a>
-</article>
-<article class="card" data-cat="Tecnologia">
-<div class="emoji">⌨️</div>
-<h3>Computador — Sugestão 3</h3>
-<p>Consulta as características e o preço na Amazon.</p>
-<a class="buy" href="https://link.amazon/B07m1Qin8" target="_blank" rel="noopener">Ver na Amazon</a>
-</article>
+<section class="grid" id="products"><p>A carregar produtos...</p></section>
+<p class="notice">Alguns links são links de afiliado. A Vitrine Encantada poderá receber uma comissão por compras realizadas através deles, sem custo adicional para ti. Os preços e a disponibilidade podem mudar; confirma sempre o valor e as condições na Amazon.</p>
+<button class="admin-toggle" id="adminToggle">Área da administração</button>
+<section class="panel hidden" id="adminPanel">
+<h2>Administração da loja</h2>
+<div id="loginArea">
+<p>Entra com o e-mail e a palavra-passe da conta de administração.</p>
+<form id="loginForm">
+<div class="field"><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required></div>
+<div class="field"><label for="password">Palavra-passe</label><input id="password" type="password" autocomplete="current-password" required></div>
+<button class="primary" type="submit">Entrar</button>
+</form>
+</div>
+<div id="manageArea" class="hidden">
+<p>Iniciaste sessão na administração.</p>
+<form id="productForm">
+<input id="productId" type="hidden">
+<div class="field"><label for="name">Nome do produto</label><input id="name" required maxlength="160"></div>
+<div class="field"><label for="description">Descrição</label><textarea id="description"></textarea></div>
+<div class="field"><label for="price">Preço (€)</label><input id="price" type="number" min="0" step="0.01" placeholder="Ex.: 19,99"></div>
+<div class="field"><label for="category">Categoria</label><select id="category" required><option>Tecnologia</option><option>Casa</option><option>Beleza</option><option>Moda</option><option>Cozinha</option><option>Brinquedos</option></select></div>
+<div class="field"><label for="affiliate">Link de afiliada da Amazon</label><input id="affiliate" type="url" placeholder="https://..." required></div>
+<div class="field"><label for="photo">Fotografia do produto</label><input id="photo" type="file" accept="image/*"><small>Escolhe uma fotografia da galeria do telemóvel. Para editar, só precisas de escolher outra se quiseres substituir a atual.</small></div>
+<div class="actions"><button class="primary" type="submit" id="saveButton">Guardar produto</button><button type="button" id="cancelEdit">Limpar</button><button type="button" id="logout">Terminar sessão</button></div>
+</form>
+<h3>Produtos publicados</h3>
+<div id="adminList"></div>
+</div>
+<div class="status" id="status" role="status"></div>
 </section>
-<p class="notice">Alguns links são links de afiliado. A Vitrine Encantada poderá receber uma comissão por compras realizadas através deles, sem custo adicional para ti. Os preços e a disponibilidade são confirmados na Amazon.</p>
 </main>
 <footer>♡ Vitrine Encantada ♡</footer>
 <script>
-document.querySelectorAll('#filters button').forEach(button=>{
-button.addEventListener('click',()=>{
-document.querySelectorAll('#filters button').forEach(b=>b.classList.remove('active'));
-button.classList.add('active');
-document.querySelectorAll('.card').forEach(card=>{
-card.style.display=button.dataset.cat==='Todos'||card.dataset.cat===button.dataset.cat?'block':'none';
+const SUPABASE_URL = 'https://qyasmuemylwsxvkffnmy.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_gVgHy1Pukf2mLubf6GLtYA_X07gWiX-';
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const categories = ['Tecnologia','Casa','Beleza','Moda','Cozinha','Brinquedos'];
+let currentCategory = 'Todos';
+let currentProducts = [];
+let currentUser = null;
+const el = id => document.getElementById(id);
+function safe(value){return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function status(message){el('status').textContent = message || '';}
+function euro(value){if(value===null || value===undefined || value==='')return '';return Number(value).toLocaleString('pt-PT',{style:'currency',currency:'EUR'});}
+function renderProducts(){
+ const shown = currentProducts.filter(p=>currentCategory==='Todos'||p.category===currentCategory);
+ el('products').innerHTML = shown.length ? shown.map(p =>
+ '<article class="card">'+(p.image_url?'<img src="'+safe(p.image_url)+'" alt="'+safe(p.name)+'">':'')+
+ '<h3>'+safe(p.name)+'</h3><p class="description">'+safe(p.description||'')+'</p>'+
+ (p.price!==null&&p.price!==''?'<p class="price">'+safe(euro(p.price))+'</p>':'')+
+ '<a class="buy" href="'+safe(p.affiliate_url)+'" target="_blank" rel="noopener noreferrer sponsored">Ver na Amazon</a></article>'
+ ).join('') : '<p style="grid-column:1/-1;text-align:center">Ainda não há produtos nesta categoria. Volta em breve! ♡</p>';
+}
+async function loadProducts(){
+ el('products').innerHTML='<p>A carregar produtos...</p>';
+ const {data,error}=await db.from('products').select('*').order('created_at',{ascending:false});
+ if(error){el('products').innerHTML='<p>Não foi possível carregar os produtos. Tenta novamente mais tarde.</p>';console.error(error);return;}
+ currentProducts=data||[];renderProducts();renderAdminList();
+}
+function renderAdminList(){
+ if(!currentUser)return;
+ el('adminList').innerHTML=currentProducts.length?currentProducts.map(p=>
+ '<div class="admin-item"><span><strong>'+safe(p.name)+'</strong> — '+safe(p.category)+'</span><div class="actions"><button type="button" data-edit="'+safe(p.id)+'">Editar</button><button type="button" class="danger" data-delete="'+safe(p.id)+'">Apagar</button></div></div>'
+ ).join(''):'<p>Ainda não adicionaste produtos.</p>';
+}
+function resetForm(){el('productForm').reset();el('productId').value='';el('saveButton').textContent='Guardar produto';status('');}
+function showSession(user){
+ currentUser=user;
+ el('loginArea').classList.toggle('hidden',!!user);
+ el('manageArea').classList.toggle('hidden',!user);
+ if(user)renderAdminList();
+}
+el('adminToggle').addEventListener('click',()=>el('adminPanel').classList.toggle('hidden'));
+document.querySelectorAll('#filters button').forEach(button=>button.addEventListener('click',()=>{
+ document.querySelectorAll('#filters button').forEach(b=>b.classList.remove('active'));
+ button.classList.add('active');currentCategory=button.dataset.cat;renderProducts();
+}));
+el('loginForm').addEventListener('submit',async e=>{
+ e.preventDefault();status('A entrar...');
+ const {data,error}=await db.auth.signInWithPassword({email:el('email').value,password:el('password').value});
+ if(error){status('Não foi possível entrar. Confirma o e-mail e a palavra-passe.');return;}
+ showSession(data.user);status('Sessão iniciada com sucesso.');
 });
+el('logout').addEventListener('click',async()=>{await db.auth.signOut();showSession(null);resetForm();status('Sessão terminada.');});
+el('cancelEdit').addEventListener('click',resetForm);
+el('productForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(!currentUser){status('Entra primeiro na administração.');return;}
+ const id=el('productId').value;
+ let imageUrl = id ? (currentProducts.find(p=>p.id===id)||{}).image_url||null : null;
+ const file=el('photo').files[0];
+ status('A guardar produto...');
+ if(file){
+  if(!file.type.startsWith('image/')){status('Escolhe um ficheiro de imagem.');return;}
+  if(file.size>5*1024*1024){status('A fotografia deve ter no máximo 5 MB.');return;}
+  const ext=(file.name.split('.').pop()||'jpg').replace(/[^a-zA-Z0-9]/g,'').toLowerCase();
+  const path=currentUser.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.'+ext;
+  const {error:uploadError}=await db.storage.from('product-photos').upload(path,file,{upsert:false,contentType:file.type});
+  if(uploadError){status('Não foi possível carregar a fotografia. Verifica as permissões e tenta novamente.');console.error(uploadError);return;}
+  const {data:urlData}=db.storage.from('product-photos').getPublicUrl(path);imageUrl=urlData.publicUrl;
+ }
+ const product={name:el('name').value.trim(),description:el('description').value.trim(),price:el('price').value===''?null:Number(el('price').value),category:el('category').value,affiliate_url:el('affiliate').value.trim(),image_url:imageUrl};
+ const result=id?await db.from('products').update(product).eq('id',id):await db.from('products').insert(product);
+ if(result.error){status('Não foi possível guardar. Confirma os dados e as permissões.');console.error(result.error);return;}
+ resetForm();status('Produto guardado com sucesso!');await loadProducts();
 });
+el('adminList').addEventListener('click',async e=>{
+ const edit=e.target.closest('[data-edit]');const del=e.target.closest('[data-delete]');
+ if(edit){const p=currentProducts.find(x=>x.id===edit.dataset.edit);if(!p)return;
+  el('productId').value=p.id;el('name').value=p.name;el('description').value=p.description||'';el('price').value=p.price??'';el('category').value=p.category;el('affiliate').value=p.affiliate_url;el('saveButton').textContent='Guardar alterações';status('A editar: '+p.name);el('productForm').scrollIntoView({behavior:'smooth'});}
+ if(del){const p=currentProducts.find(x=>x.id===del.dataset.delete);if(!p||!confirm('Queres mesmo apagar "'+p.name+'"?'))return;
+  const {error}=await db.from('products').delete().eq('id',p.id);
+  if(error){status('Não foi possível apagar o produto.');console.error(error);return;}
+  status('Produto apagado.');await loadProducts();}
 });
+db.auth.getSession().then(({data})=>showSession(data.session?.user||null));
+db.auth.onAuthStateChange((_event,session)=>showSession(session?.user||null));
+loadProducts();
 </script>
 </body>
 </html>
