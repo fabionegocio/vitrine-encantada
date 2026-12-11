@@ -131,7 +131,7 @@ function observeProductViews(){
   entries.forEach(entry=>{
    if(entry.isIntersecting){
     const id=entry.target.dataset.viewProduct;
-    if(id){observer.unobserve(entry.target);db.rpc('increment_product_view',{p_product_id:id}).then(({error})=>{if(error)console.warn('Não foi possível registar visualização',error);});}
+    if(id){observer.unobserve(entry.target);const key='vitrine_viewed_'+id;if(!sessionStorage.getItem(key)){sessionStorage.setItem(key,'1');db.rpc('increment_product_view',{p_product_id:id}).then(({error})=>{if(error)console.warn('Não foi possível registar visualização',error);});}}
    }
   });
  },{threshold:0.5});
