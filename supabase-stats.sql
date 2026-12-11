@@ -16,7 +16,7 @@ drop policy if exists "Admins can read product stats" on public.product_stats;
 create policy "Admins can read product stats"
 on public.product_stats for select
 to authenticated
-using (true);
+using ((auth.jwt()->'app_metadata'->>'role') = 'admin');
 
 create or replace function public.increment_product_view(p_product_id uuid)
 returns void
