@@ -175,6 +175,8 @@ footer{color:#71818b}
 <button data-cat="Casa">🏡 Casa</button>
 <button data-cat="Beleza">💄 Beleza</button>
 <button data-cat="Moda">👗 Moda</button>
+<button data-cat="Moda" data-subcat="mulher">Moda Mulher</button>
+<button data-cat="Moda" data-subcat="homem">Moda Homem</button>
 <button data-cat="Cozinha">🍳 Cozinha</button>
 <button data-cat="Brinquedos">🧸 Brinquedos</button>
 </nav>
@@ -204,6 +206,7 @@ footer{color:#71818b}
 <div class="field"><label for="price">Preço anterior / habitual (€)</label><input id="price" type="number" min="0" step="0.01" placeholder="Ex.: 29,99"></div>
 <div class="field"><label for="salePrice">Preço promocional (€) — opcional</label><input id="salePrice" type="number" min="0" step="0.01" placeholder="Ex.: 19,99"><small>Preenche apenas quando a promoção estiver confirmada na página do vendedor.</small></div>
 <div class="field"><label for="category">Categoria</label><select id="category" required><option>Tecnologia</option><option>Casa</option><option>Beleza</option><option>Moda</option><option>Cozinha</option><option>Brinquedos</option></select></div>
+<div class="field hidden" id="fashionSubcategoryField"><label for="fashionSubcategory">Subcategoria de moda</label><select id="fashionSubcategory"><option value="">Moda geral / ainda não definido</option><option value="mulher">Moda Mulher</option><option value="homem">Moda Homem</option></select><small>Os produtos antigos continuam em Moda até escolheres uma subcategoria.</small></div>
 <div class="field"><label><input id="featured" type="checkbox" style="width:auto"> Produto em destaque</label></div>
 <div class="field"><label for="affiliate">Link de afiliada da Amazon</label><input id="affiliate" type="url" placeholder="https://..." required><div class="actions"><button type="button" id="analyzeAmazonLink">Analisar link Amazon</button></div><small id="amazonImportHelp" class="stats-muted">Cola um link completo da Amazon e carrega em “Analisar link”. A ferramenta identifica o ASIN e tenta aproveitar o título que estiver no endereço. Sem acesso à API, a fotografia, o preço e a descrição terão de ser confirmados e preenchidos manualmente.</small></div>
 <div class="field"><label for="photo">Fotografia do produto</label><input id="photo" type="file" accept="image/*"><small>Escolhe uma fotografia da galeria do telemóvel. Para editar, só precisas de escolher outra se quiseres substituir a atual.</small></div>
@@ -225,6 +228,7 @@ const SUPABASE_KEY = 'sb_publishable_gVgHy1Pukf2mLubf6GLtYA_X07gWiX-';
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const categories = ['Tecnologia','Casa','Beleza','Moda','Cozinha','Brinquedos'];
 let currentCategory = 'Todos';
+let currentSubcategory = '';
 let currentProducts = [];
 let productStats = {};
 let favorites = JSON.parse(localStorage.getItem('vitrineFavorites')||'[]');
@@ -258,7 +262,7 @@ el('pollVote').addEventListener('click',async()=>{
 });
 el('readArticle').addEventListener('click',()=>{const body=el('readingArticle'),opening=body.classList.contains('hidden');body.classList.toggle('hidden');el('readArticle').textContent=opening?'Fechar artigo':'Ler artigo completo';});
 function renderProducts(){
- const matches = p => (currentCategory==='Todos'||p.category===currentCategory) && (!searchTerm || (p.name+' '+(p.description||'')).toLocaleLowerCase('pt-PT').includes(searchTerm)) && (!favoritesOnly || favorites.includes(String(p.id)));
+ const matches = p => (currentCategory==='Todos'||p.category===currentCategory) && (!currentSubcategory || p.subcategory===currentSubcategory) && (!searchTerm || (p.name+' '+(p.description||'')).toLocaleLowerCase('pt-PT').includes(searchTerm)) && (!favoritesOnly || favorites.includes(String(p.id)));
  const shown = currentProducts.filter(p=>matches(p) && !p.featured);
  const featured = currentProducts.filter(p=>matches(p) && p.featured);
  el('featuredHeading').classList.toggle('hidden',!featured.length);
@@ -352,7 +356,7 @@ async function loadProductStats(){
  renderDailyChart(dailyError?[]:(dailyData||[]));
  renderAdminList();
 }
-function resetForm(){el('productForm').reset();el('productId').value='';el('salePrice').value='';el('saveButton').textContent='Guardar produto';status('');}
+function resetForm(){el('productForm').reset();el('productId').value='';el('salePrice').value='';el('fashionSubcategoryField').classList.add('hidden');el('saveButton').textContent='Guardar produto';status('');}
 function showSession(user){
  currentUser=user;
  el('loginArea').classList.toggle('hidden',!!user);
@@ -383,8 +387,9 @@ document.addEventListener('click',e=>{
 },true);
 document.querySelectorAll('#filters button').forEach(button=>button.addEventListener('click',()=>{
  document.querySelectorAll('#filters button').forEach(b=>b.classList.remove('active'));
- button.classList.add('active');currentCategory=button.dataset.cat;renderProducts();
+ button.classList.add('active');currentCategory=button.dataset.cat;currentSubcategory=button.dataset.subcat||'';renderProducts();
 }));
+el('category').addEventListener('change',()=>{el('fashionSubcategoryField').classList.toggle('hidden',el('category').value!=='Moda');if(el('category').value!=='Moda')el('fashionSubcategory').value='';});
 el('loginForm').addEventListener('submit',async e=>{
  e.preventDefault();status('A entrar...');
  const {data,error}=await db.auth.signInWithPassword({email:el('email').value,password:el('password').value});
@@ -429,7 +434,7 @@ el('productForm').addEventListener('submit',async e=>{
   if(uploadError){status('Não foi possível carregar a fotografia. Verifica as permissões e tenta novamente.');console.error(uploadError);return;}
   const {data:urlData}=db.storage.from('product-photos').getPublicUrl(path);imageUrl=urlData.publicUrl;
  }
- const product={name:el('name').value.trim(),description:el('description').value.trim(),price:el('price').value===''?null:Number(el('price').value),sale_price:el('salePrice').value===''?null:Number(el('salePrice').value),category:el('category').value,affiliate_url:el('affiliate').value.trim(),image_url:imageUrl,featured:el('featured').checked};
+ const product={name:el('name').value.trim(),description:el('description').value.trim(),price:el('price').value===''?null:Number(el('price').value),sale_price:el('salePrice').value===''?null:Number(el('salePrice').value),category:el('category').value,subcategory:el('category').value==='Moda'?(el('fashionSubcategory').value||null):null,affiliate_url:el('affiliate').value.trim(),image_url:imageUrl,featured:el('featured').checked};
  const result=id?await db.from('products').update(product).eq('id',id):await db.from('products').insert(product);
  if(result.error){status('Não foi possível guardar. Confirma os dados e as permissões.');console.error(result.error);return;}
  resetForm();status('Produto guardado com sucesso!');await loadProducts();
@@ -438,7 +443,7 @@ el('productForm').addEventListener('submit',async e=>{
 el('adminList').addEventListener('click',async e=>{
  const edit=e.target.closest('[data-edit]');const del=e.target.closest('[data-delete]');
  if(edit){const p=currentProducts.find(x=>x.id===edit.dataset.edit);if(!p)return;
-  el('productId').value=p.id;el('name').value=p.name;el('description').value=p.description||'';el('price').value=p.price??'';el('salePrice').value=p.sale_price??'';el('category').value=p.category;el('featured').checked=!!p.featured;el('affiliate').value=p.affiliate_url;el('saveButton').textContent='Guardar alterações';status('A editar: '+p.name);el('productForm').scrollIntoView({behavior:'smooth'});}
+  el('productId').value=p.id;el('name').value=p.name;el('description').value=p.description||'';el('price').value=p.price??'';el('salePrice').value=p.sale_price??'';el('category').value=p.category;el('fashionSubcategory').value=p.subcategory||'';el('fashionSubcategoryField').classList.toggle('hidden',p.category!=='Moda');el('featured').checked=!!p.featured;el('affiliate').value=p.affiliate_url;el('saveButton').textContent='Guardar alterações';status('A editar: '+p.name);el('productForm').scrollIntoView({behavior:'smooth'});}
  if(del){const p=currentProducts.find(x=>x.id===del.dataset.delete);if(!p||!confirm('Queres mesmo apagar "'+p.name+'"?'))return;
   const {error}=await db.from('products').delete().eq('id',p.id);
   if(error){status('Não foi possível apagar o produto.');console.error(error);return;}
