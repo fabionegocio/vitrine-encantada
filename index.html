@@ -123,8 +123,21 @@ function renderProducts(){
  el('featuredHeading').classList.toggle('hidden',!featured.length);
  el('featuredProducts').innerHTML=featured.map(p=>productCard(p)).join('');
  el('products').innerHTML = shown.length ? shown.map(p => productCard(p)).join('') : (featured.length?'':'<p style="grid-column:1/-1;text-align:center">Não encontrámos produtos. ♡</p>');
+ observeProductViews();
 }
-function productCard(p){return '<article class="card">'+(p.featured?'<div class="featured-tag">⭐ EM DESTAQUE</div>':'')+(p.image_url?'<img src="'+safe(p.image_url)+'" alt="'+safe(p.name)+'">':'')+'<button class="favorite" type="button" data-fav="'+safe(p.id)+'" aria-label="Adicionar aos favoritos">'+(favorites.includes(String(p.id))?'♥':'♡')+'</button><h3>'+safe(p.name)+'</h3><p class="description">'+safe(p.description||'')+'</p>'+(p.price!==null&&p.price!==''?'<p class="price">'+safe(euro(p.price))+'</p>':'')+'<a class="buy" data-product-click="'+safe(p.id)+'" href="'+safe(p.affiliate_url)+'" target="_blank" rel="noopener noreferrer sponsored">Ver na Amazon</a></article>';
+function observeProductViews(){
+ if(!('IntersectionObserver' in window))return;
+ const observer=new IntersectionObserver(entries=>{
+  entries.forEach(entry=>{
+   if(entry.isIntersecting){
+    const id=entry.target.dataset.viewProduct;
+    if(id){observer.unobserve(entry.target);db.rpc('increment_product_view',{p_product_id:id}).then(({error})=>{if(error)console.warn('Não foi possível registar visualização',error);});}
+   }
+  });
+ },{threshold:0.5});
+ document.querySelectorAll('[data-view-product]').forEach(card=>observer.observe(card));
+}
+function productCard(p){return '<article class="card" data-view-product="'+safe(p.id)+'">'+(p.featured?'<div class="featured-tag">⭐ EM DESTAQUE</div>':'')+(p.image_url?'<img src="'+safe(p.image_url)+'" alt="'+safe(p.name)+'">':'')+'<button class="favorite" type="button" data-fav="'+safe(p.id)+'" aria-label="Adicionar aos favoritos">'+(favorites.includes(String(p.id))?'♥':'♡')+'</button><h3>'+safe(p.name)+'</h3><p class="description">'+safe(p.description||'')+'</p>'+(p.price!==null&&p.price!==''?'<p class="price">'+safe(euro(p.price))+'</p>':'')+'<a class="buy" data-product-click="'+safe(p.id)+'" href="'+safe(p.affiliate_url)+'" target="_blank" rel="noopener noreferrer sponsored">Ver na Amazon</a></article>';
 }
 async function loadProducts(){
  el('products').innerHTML='<p>A carregar produtos...</p>';
@@ -152,7 +165,7 @@ function showSession(user){
  currentUser=user;
  el('loginArea').classList.toggle('hidden',!!user);
  el('manageArea').classList.toggle('hidden',!user);
- if(user)renderAdminList();
+ if(user){renderAdminList();loadProductStats();}
 }
 el('adminToggle').addEventListener('click',()=>el('adminPanel').classList.toggle('hidden'));
 el('searchInput').addEventListener('input',e=>{searchTerm=e.target.value.trim().toLocaleLowerCase('pt-PT');renderProducts();});
@@ -191,8 +204,7 @@ el('productForm').addEventListener('submit',async e=>{
  const result=id?await db.from('products').update(product).eq('id',id):await db.from('products').insert(product);
  if(result.error){status('Não foi possível guardar. Confirma os dados e as permissões.');console.error(result.error);return;}
  resetForm();status('Produto guardado com sucesso!');await loadProducts();
-// Uma visualização por produto é registada por carregamento da loja.
-db.from('products').select('id').then(({data,error})=>{if(!error&&data)data.forEach(p=>db.rpc('increment_product_view',{p_product_id:p.id}).then(({error:e})=>{if(e)console.warn('Contadores ainda não configurados',e);}));});
+
 });
 el('adminList').addEventListener('click',async e=>{
  const edit=e.target.closest('[data-edit]');const del=e.target.closest('[data-delete]');
