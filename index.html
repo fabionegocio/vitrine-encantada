@@ -251,14 +251,38 @@ function observeProductViews(){
 function productCard(p){
  const sale=Number(p.sale_price)>0&&Number(p.price)>Number(p.sale_price);
  const priceHtml=sale?'<div><span class="old-price">'+safe(euro(p.price))+'</span><span class="sale-price">'+safe(euro(p.sale_price))+'</span><div class="sale-badge">-'+Math.round((1-Number(p.sale_price)/Number(p.price))*100)+'% de desconto</div></div>':(p.price!==null&&p.price!==''?'<p class="price">'+safe(euro(p.price))+'</p>':'');
- return '<article class="card" data-view-product="'+safe(p.id)+'">'+(sale?'<div class="sale-badge">PROMOÇÃO</div>':'')+(p.featured?'<div class="featured-tag">⭐ EM DESTAQUE</div>':'')+(p.image_url?'<img src="'+safe(p.image_url)+'" alt="'+safe(p.name)+'">':'')+'<button class="favorite" type="button" data-fav="'+safe(p.id)+'" aria-label="Adicionar aos favoritos">'+(favorites.includes(String(p.id))?'♥':'♡')+'</button><h3>'+safe(p.name)+'</h3><p class="description">'+safe(p.description||'')+'</p>'+priceHtml+'<div class="product-actions"><button class="details-button" type="button" data-details="'+safe(p.id)+'">Ver detalhes</button><a class="buy" data-product-click="'+safe(p.id)+'" href="'+safe(p.affiliate_url)+'" target="_blank" rel="noopener noreferrer sponsored">Ver na Amazon</a></div></article>';
+ return '<article class="card" data-view-product="'+safe(p.id)+'">'+(sale?'<div class="sale-badge">PROMOÇÃO</div>':'')+(p.featured?'<div class="featured-tag">⭐ EM DESTAQUE</div>':'')+(p.image_url?'<img src="'+safe(p.image_url)+'" alt="'+safe(p.name)+'">':'')+'<button class="favorite" type="button" data-fav="'+safe(p.id)+'" aria-label="Adicionar aos favoritos">'+(favorites.includes(String(p.id))?'♥':'♡')+'</button><h3>'+safe(p.name)+'</h3><p class="description">'+safe(p.description||'')+'</p>'+priceHtml+'<div class="product-actions"><a class="details-button" href="?produto='+encodeURIComponent(String(p.id))+'" data-details="'+safe(p.id)+'">Ver detalhes</a><a class="buy" data-product-click="'+safe(p.id)+'" href="'+safe(p.affiliate_url)+'" target="_blank" rel="noopener noreferrer sponsored">Ver na Amazon</a></div></article>';
+}
+function setMeta(selector,attribute,value){
+ let node=document.querySelector(selector);
+ if(!node){node=document.createElement('meta');const parts=selector.match(/\[(name|property)="([^"]+)"\]/);if(!parts)return;node.setAttribute(parts[1],parts[2]);document.head.appendChild(node);}
+ node.setAttribute(attribute,value);
+}
+function setProductSEO(p){
+ const base='https://fabionegocio.github.io/vitrine-encantada/';
+ const url=base+'?produto='+encodeURIComponent(String(p.id));
+ const description=String(p.description||('Descobre '+p.name+' na Vitrine Encantada.')).replace(/\s+/g,' ').slice(0,300);
+ document.title=p.name+' | Vitrine Encantada';
+ setMeta('meta[name="description"]','content',description);
+ setMeta('meta[property="og:type"]','content','product');
+ setMeta('meta[property="og:title"]','content',p.name+' | Vitrine Encantada');
+ setMeta('meta[property="og:description"]','content',description);
+ setMeta('meta[property="og:url"]','content',url);
+ setMeta('meta[property="og:image"]','content',p.image_url||base);
+ setMeta('meta[name="twitter:card"]','content',p.image_url?'summary_large_image':'summary');
+ let canonical=document.querySelector('link[rel="canonical"]');if(canonical)canonical.href=url;
+ let data=document.getElementById('productStructuredData');
+ if(!data){data=document.createElement('script');data.id='productStructuredData';data.type='application/ld+json';document.head.appendChild(data);}
+ const schema={'@context':'https://schema.org','@type':'Product','name':p.name,'description':description,'image':p.image_url?[p.image_url]:undefined,'category':p.category,'offers':p.price!==null&&p.price!==''?{'@type':'Offer','price':String(Number(p.sale_price)>0&&Number(p.price)>Number(p.sale_price)?p.sale_price:p.price),'priceCurrency':'EUR','availability':'https://schema.org/InStock','url':url}:undefined};
+ data.textContent=JSON.stringify(schema);
 }
 function openProductDetails(id){
  const p=currentProducts.find(item=>String(item.id)===String(id));if(!p)return;
+ setProductSEO(p);
  const sale=Number(p.sale_price)>0&&Number(p.price)>Number(p.sale_price);
  const price=sale?'<p><span class="old-price">'+safe(euro(p.price))+'</span><strong class="sale-price">'+safe(euro(p.sale_price))+'</strong> <span class="sale-badge">-'+Math.round((1-Number(p.sale_price)/Number(p.price))*100)+'%</span></p>':(p.price!==null&&p.price!==''?'<p class="price">'+safe(euro(p.price))+'</p>':'');
  const related=currentProducts.filter(x=>x.id!==p.id&&x.category===p.category).slice(0,4);
- el('dialogContent').innerHTML='<div class="dialog-product">'+(p.image_url?'<img src="'+safe(p.image_url)+'" alt="'+safe(p.name)+'">':'<div></div>')+'<div><div class="featured-tag">'+safe(p.category)+'</div><h2 id="dialogTitle">'+safe(p.name)+'</h2>'+price+'<p class="dialog-description">'+safe(p.description||'Mais informações em breve.')+'</p><a class="buy" data-product-click="'+safe(p.id)+'" href="'+safe(p.affiliate_url)+'" target="_blank" rel="noopener noreferrer sponsored">Ver na Amazon</a></div></div>'+(related.length?'<h3>Também podes gostar</h3><div class="grid">'+related.map(x=>'<article class="card">'+(x.image_url?'<img src="'+safe(x.image_url)+'" alt="'+safe(x.name)+'">':'')+'<h3>'+safe(x.name)+'</h3><button type="button" class="details-button" data-details="'+safe(x.id)+'">Ver detalhes</button></article>').join('')+'</div>':'');
+ el('dialogContent').innerHTML='<div class="dialog-product">'+(p.image_url?'<img src="'+safe(p.image_url)+'" alt="'+safe(p.name)+'">':'<div></div>')+'<div><div class="featured-tag">'+safe(p.category)+'</div><h2 id="dialogTitle">'+safe(p.name)+'</h2>'+price+'<p class="dialog-description">'+safe(p.description||'Mais informações em breve.')+'</p><a class="buy" data-product-click="'+safe(p.id)+'" href="'+safe(p.affiliate_url)+'" target="_blank" rel="noopener noreferrer sponsored">Ver na Amazon</a></div></div>'+(related.length?'<h3>Também podes gostar</h3><div class="grid">'+related.map(x=>'<article class="card">'+(x.image_url?'<img src="'+safe(x.image_url)+'" alt="'+safe(x.name)+'">':'')+'<h3>'+safe(x.name)+'</h3><a class="details-button" href="?produto='+encodeURIComponent(String(x.id))+'" data-details="'+safe(x.id)+'">Ver detalhes</a></article>').join('')+'</div>':'');
  el('productDialog').classList.remove('hidden');document.body.style.overflow='hidden';
 }
 function closeProductDetails(){el('productDialog').classList.add('hidden');document.body.style.overflow='';}
@@ -267,6 +291,8 @@ async function loadProducts(){
  const {data,error}=await db.from('products').select('*').order('created_at',{ascending:false});
  if(error){el('products').innerHTML='<p>Não foi possível carregar os produtos. Tenta novamente mais tarde.</p>';console.error(error);return;}
  currentProducts=data||[];renderProducts();renderAdminList();
+ const productId=new URLSearchParams(location.search).get('produto');
+ if(productId){const selected=currentProducts.find(p=>String(p.id)===productId);if(selected)openProductDetails(selected.id);}
  if(currentUser)loadProductStats();
 }
 function renderAdminList(){
@@ -329,10 +355,10 @@ function showSession(user){
  el('manageArea').classList.toggle('hidden',!user);
  if(user){renderAdminList();loadProductStats();}
 }
-el('productDialog').addEventListener('click',e=>{const close=e.target.closest('[data-close-dialog]');const details=e.target.closest('[data-details]');if(close)closeProductDetails();if(details)openProductDetails(details.dataset.details);});
+el('productDialog').addEventListener('click',e=>{const close=e.target.closest('[data-close-dialog]');const details=e.target.closest('[data-details]');if(close)closeProductDetails();if(details){e.preventDefault();history.pushState({},'',details.href);openProductDetails(details.dataset.details);}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeProductDetails();});
-el('products').addEventListener('click',e=>{const details=e.target.closest('[data-details]');if(details)openProductDetails(details.dataset.details);});
-el('featuredProducts').addEventListener('click',e=>{const details=e.target.closest('[data-details]');if(details)openProductDetails(details.dataset.details);});
+el('products').addEventListener('click',e=>{const details=e.target.closest('[data-details]');if(details){e.preventDefault();history.pushState({},'',details.href);openProductDetails(details.dataset.details);}});
+el('featuredProducts').addEventListener('click',e=>{const details=e.target.closest('[data-details]');if(details){e.preventDefault();history.pushState({},'',details.href);openProductDetails(details.dataset.details);}});
 el('adminToggle').addEventListener('click',()=>el('adminPanel').classList.toggle('hidden'));
 el('searchInput').addEventListener('input',e=>{searchTerm=e.target.value.trim().toLocaleLowerCase('pt-PT');renderProducts();});
 el('favoritesToggle').addEventListener('click',()=>{favoritesOnly=!favoritesOnly;el('favoritesToggle').classList.toggle('active',favoritesOnly);renderProducts();});
