@@ -444,7 +444,9 @@ el('adminList').addEventListener('click',async e=>{
   if(error){status('Não foi possível apagar o produto.');console.error(error);return;}
   status('Produto apagado.');await loadProducts();}
 });
-initPoll();\nel('readArticle').setAttribute('aria-expanded','false');\ndb.auth.getSession().then(({data})=>showSession(data.session?.user||null));
+initPoll();
+el('readArticle').setAttribute('aria-expanded','false');
+db.auth.getSession().then(({data})=>showSession(data.session?.user||null));
 db.auth.onAuthStateChange((_event,session)=>showSession(session?.user||null));
 loadProducts();
 </script>
