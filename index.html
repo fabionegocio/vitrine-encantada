@@ -171,7 +171,7 @@ footer{color:#71818b}
 <div class="field"><label for="salePrice">Preço promocional (€) — opcional</label><input id="salePrice" type="number" min="0" step="0.01" placeholder="Ex.: 19,99"><small>Preenche apenas quando a promoção estiver confirmada na página do vendedor.</small></div>
 <div class="field"><label for="category">Categoria</label><select id="category" required><option>Tecnologia</option><option>Casa</option><option>Beleza</option><option>Moda</option><option>Cozinha</option><option>Brinquedos</option></select></div>
 <div class="field"><label><input id="featured" type="checkbox" style="width:auto"> Produto em destaque</label></div>
-<div class="field"><label for="affiliate">Link de afiliada da Amazon</label><input id="affiliate" type="url" placeholder="https://..." required></div>
+<div class="field"><label for="affiliate">Link de afiliada da Amazon</label><input id="affiliate" type="url" placeholder="https://..." required><div class="actions"><button type="button" id="analyzeAmazonLink">Analisar link Amazon</button></div><small id="amazonImportHelp" class="stats-muted">Cola um link completo da Amazon e carrega em “Analisar link”. A ferramenta identifica o ASIN e tenta aproveitar o título que estiver no endereço. Sem acesso à API, a fotografia, o preço e a descrição terão de ser confirmados e preenchidos manualmente.</small></div>
 <div class="field"><label for="photo">Fotografia do produto</label><input id="photo" type="file" accept="image/*"><small>Escolhe uma fotografia da galeria do telemóvel. Para editar, só precisas de escolher outra se quiseres substituir a atual.</small></div>
 <div class="actions"><button class="primary" type="submit" id="saveButton">Guardar produto</button><button type="button" id="cancelEdit">Limpar</button><button type="button" id="logout">Terminar sessão</button></div>
 </form>
@@ -337,6 +337,27 @@ el('loginForm').addEventListener('submit',async e=>{
 });
 el('logout').addEventListener('click',async()=>{await db.auth.signOut();showSession(null);resetForm();status('Sessão terminada.');});
 el('cancelEdit').addEventListener('click',resetForm);
+function analyzeAmazonAffiliateLink(){
+ const raw=el('affiliate').value.trim();
+ const help=el('amazonImportHelp');
+ if(!raw){help.textContent='Cola primeiro o link do produto Amazon.';return;}
+ let url;
+ try{url=new URL(raw);}catch(_){help.textContent='O endereço não parece ser um link válido. Cola o URL completo da Amazon.';return;}
+ const host=url.hostname.toLowerCase().replace(/^www\./,'');
+ if(!(host==='amzn.to'||host==='amazon.com'||host.endsWith('.amazon.com')||host==='amazon.es'||host.endsWith('.amazon.es')||host==='amazon.co.uk'||host.endsWith('.amazon.co.uk')||host==='amazon.de'||host.endsWith('.amazon.de')||host==='amazon.fr'||host.endsWith('.amazon.fr')||host==='amazon.it'||host.endsWith('.amazon.it')||host==='amazon.nl'||host.endsWith('.amazon.nl')||host==='amazon.se'||host.endsWith('.amazon.se')||host==='amazon.pl'||host.endsWith('.amazon.pl')||host==='amazon.com.be'||host.endsWith('.amazon.com.be'))){help.textContent='Este endereço não parece pertencer à Amazon. Confirma o link e tenta novamente.';return;}
+ const match=url.pathname.match(/\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})(?:[/?]|$)/i)||url.search.match(/[?&]asin=([A-Z0-9]{10})(?:&|$)/i);
+ const asin=match?match[1].toUpperCase():'';
+ if(!asin){
+  help.textContent=host==='amzn.to'?'É um link curto da Amazon. Por segurança, não conseguimos resolver o destino automaticamente nesta versão. Abre o link na Amazon e copia o endereço completo do produto.':'Não consegui identificar o código ASIN neste endereço. Confirma que copiaste o link da página do produto.';
+  return;
+ }
+ const slug=url.pathname.split('/').filter(Boolean).find(part=>part.toLowerCase()!=='dp'&&part.toLowerCase()!=='gp'&&part.toLowerCase()!=='product'&&part.toLowerCase()!=='aw'&&part.toLowerCase()!=='d'&&!/^[A-Z0-9]{10}$/i.test(part));
+ let title='';
+ if(slug){try{title=decodeURIComponent(slug).replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim();}catch(_){title='';}}
+ if(title&&(!el('name').value.trim()||el('name').value.trim().startsWith('Produto Amazon (ASIN'))){el('name').value=title.charAt(0).toUpperCase()+title.slice(1);}
+ help.textContent='Link reconhecido! ASIN: '+asin+'. '+(title?'Aproveitámos também o título presente no endereço. ':'')+'A Amazon não disponibiliza automaticamente a fotografia, o preço ou a descrição sem acesso autorizado à API. Confirma o título e preenche esses dados manualmente.';
+}
+el('analyzeAmazonLink').addEventListener('click',analyzeAmazonAffiliateLink);
 el('productForm').addEventListener('submit',async e=>{
  e.preventDefault();if(!currentUser){status('Entra primeiro na administração.');return;}
  const id=el('productId').value;
