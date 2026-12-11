@@ -231,7 +231,19 @@ el('searchInput').addEventListener('input',e=>{searchTerm=e.target.value.trim().
 el('favoritesToggle').addEventListener('click',()=>{favoritesOnly=!favoritesOnly;el('favoritesToggle').classList.toggle('active',favoritesOnly);renderProducts();});
 el('products').addEventListener('click',e=>{const b=e.target.closest('[data-fav]');if(!b)return;const id=String(b.dataset.fav);favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];localStorage.setItem('vitrineFavorites',JSON.stringify(favorites));renderProducts();});
 el('featuredProducts').addEventListener('click',e=>{const b=e.target.closest('[data-fav]');if(!b)return;const id=String(b.dataset.fav);favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];localStorage.setItem('vitrineFavorites',JSON.stringify(favorites));renderProducts();});
-document.addEventListener('click',e=>{const a=e.target.closest('a[data-product-click]');if(a)db.rpc('increment_product_click',{p_product_id:a.dataset.productClick}).then(({error})=>{if(error)console.warn('Não foi possível registar o clique',error);});});
+document.addEventListener('click',e=>{
+ const target=e.target;
+ const a=target instanceof Element?target.closest('a[data-product-click]'):null;
+ if(!a)return;
+ e.preventDefault();
+ const productId=a.dataset.productClick;
+ const destination=a.href;
+ // Abre o destino imediatamente, mantendo a ação diretamente ligada ao clique do visitante.
+ window.open(destination,'_blank','noopener,noreferrer');
+ db.rpc('increment_product_click',{p_product_id:productId}).then(({error})=>{
+  if(error)console.error('Erro ao registar clique do produto:',error);
+ }).catch(error=>console.error('Falha ao comunicar o clique ao Supabase:',error));
+},true);
 document.querySelectorAll('#filters button').forEach(button=>button.addEventListener('click',()=>{
  document.querySelectorAll('#filters button').forEach(b=>b.classList.remove('active'));
  button.classList.add('active');currentCategory=button.dataset.cat;renderProducts();
