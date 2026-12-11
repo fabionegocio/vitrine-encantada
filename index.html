@@ -44,6 +44,18 @@ textarea{min-height:90px;resize:vertical}
 .status{font-size:14px;margin:10px 0;min-height:20px}
 .admin-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f0dce5}
 .admin-item span{font-size:14px}
+
+.stats-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:14px 0}
+.stats-card{background:#fff8fb;border:1px solid #efd6e1;border-radius:12px;padding:13px;text-align:center}
+.stats-card strong{display:block;font-size:23px;color:var(--pink);margin-top:5px}
+.stats-rankings{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:14px 0}
+.stats-ranking{border:1px solid #f0dce5;border-radius:12px;padding:12px;background:#fff}
+.stats-ranking h4{margin:0 0 9px;color:var(--pink)}
+.stats-row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #f5e8ee;font-size:13px}
+.stats-row:last-child{border-bottom:0}
+.stats-row span:first-child{min-width:0;overflow-wrap:anywhere}
+.stats-muted{font-size:12px;color:#806e79}
+
 @media(max-width:520px){.admin-item{align-items:flex-start;flex-direction:column}}
 </style>
 </head>
@@ -154,10 +166,31 @@ function renderAdminList(){
 }
 async function loadProductStats(){
  const {data,error}=await db.from('product_stats').select('product_id,views,clicks');
- if(error){el('statsSummary').textContent='Para ativar os contadores, executa primeiro o ficheiro supabase-stats.sql no Supabase.';console.warn(error);return;}
+ if(error){el('statsSummary').textContent='Não foi possível carregar as estatísticas. Confirma as permissões de administrador no Supabase.';console.warn(error);return;}
  productStats=Object.fromEntries((data||[]).map(x=>[x.product_id,x]));
- const views=Object.values(productStats).reduce((n,x)=>n+Number(x.views||0),0), clicks=Object.values(productStats).reduce((n,x)=>n+Number(x.clicks||0),0);
- el('statsSummary').innerHTML='<p><strong>'+views+'</strong> visualizações · <strong>'+clicks+'</strong> cliques · <strong>'+(views?(clicks/views*100).toFixed(1):'0.0')+'%</strong> taxa de cliques</p>';
+ const views=Object.values(productStats).reduce((n,x)=>n+Number(x.views||0),0);
+ const clicks=Object.values(productStats).reduce((n,x)=>n+Number(x.clicks||0),0);
+ const ctr=views?(clicks/views*100):0;
+ const ranked=currentProducts.map(p=>{
+  const s=productStats[p.id]||{};
+  const v=Number(s.views||0), c=Number(s.clicks||0);
+  return {name:p.name,views:v,clicks:c,ctr:v?(c/v*100):0};
+ });
+ const byViews=[...ranked].sort((a,b)=>b.views-a.views||b.clicks-a.clicks).slice(0,5);
+ const byClicks=[...ranked].sort((a,b)=>b.clicks-a.clicks||b.views-a.views).slice(0,5);
+ const rows=(items,key,label)=>items.length?items.map((p,i)=>'<div class="stats-row"><span>'+(i+1)+'. '+safe(p.name)+'<br><span class="stats-muted">'+p.views+' visualizações · '+p.clicks+' cliques · '+p.ctr.toFixed(1)+'% CTR</span></span><strong>'+p[key]+' '+label+'</strong></div>').join(''):'<p class="stats-muted">Ainda sem dados.</p>';
+ el('statsSummary').innerHTML=
+  '<div class="stats-cards">'+
+   '<div class="stats-card">Visualizações totais<strong>'+views.toLocaleString('pt-PT')+'</strong></div>'+
+   '<div class="stats-card">Cliques totais<strong>'+clicks.toLocaleString('pt-PT')+'</strong></div>'+
+   '<div class="stats-card">CTR global<strong>'+ctr.toFixed(1)+'%</strong></div>'+
+   '<div class="stats-card">Produtos acompanhados<strong>'+ranked.filter(p=>p.views||p.clicks).length+'</strong></div>'+
+  '</div>'+
+  '<div class="stats-rankings">'+
+   '<div class="stats-ranking"><h4>🏆 Mais visualizados</h4>'+rows(byViews,'views','views')+'</div>'+
+   '<div class="stats-ranking"><h4>🖱 Mais clicados</h4>'+rows(byClicks,'clicks','cliques')+'</div>'+
+  '</div>'+
+  '<p class="stats-muted">CTR = cliques ÷ visualizações. Os rankings mostram até 5 produtos; os valores individuais também aparecem na lista de produtos publicados.</p>';
  renderAdminList();
 }
 function resetForm(){el('productForm').reset();el('productId').value='';el('saveButton').textContent='Guardar produto';status('');}
