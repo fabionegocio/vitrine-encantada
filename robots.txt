@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://fabionegocio.github.io/vitrine-encantada/sitemap.xml
