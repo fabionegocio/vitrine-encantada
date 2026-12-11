@@ -198,7 +198,7 @@ footer{color:#71818b}
 <div class="field"><label for="category">Categoria</label><select id="category" required><option>Tecnologia</option><option>Casa</option><option>Beleza</option><option>Moda</option><option>Cozinha</option><option>Brinquedos</option></select></div>
 <div class="field"><label><input id="featured" type="checkbox" style="width:auto"> Produto em destaque</label></div>
 <div class="field"><label for="affiliate">Link de afiliada da Amazon</label><input id="affiliate" type="url" placeholder="https://..." required><div class="actions"><button type="button" id="analyzeAmazonLink">Analisar link Amazon</button></div><small id="amazonImportHelp" class="stats-muted">Cola um link completo da Amazon e carrega em “Analisar link”. A ferramenta identifica o ASIN e tenta aproveitar o título que estiver no endereço. Sem acesso à API, a fotografia, o preço e a descrição terão de ser confirmados e preenchidos manualmente.</small></div>
-<div class="field"><label for="photo">Fotografia do produto</label><input id="photo" type="file" accept="image/*"><small>Escolhe uma fotografia da galeria do telemóvel. Para editar, só precisas de escolher outra se quiseres substituir a atual.</small></div>
+<div class="field"><label for="photo">Fotografia do produto</label><input id="photo" type="file" accept=".avif,.webp,.jpg,.jpeg,.png,image/avif,image/webp,image/jpeg,image/png"><small>Formatos aceites: AVIF, WebP, JPG e PNG. Máximo 5 MB. Para editar, escolhe outra fotografia apenas se quiseres substituir a atual.</small></div>
 <div class="actions"><button class="primary" type="submit" id="saveButton">Guardar produto</button><button type="button" id="cancelEdit">Limpar</button><button type="button" id="logout">Terminar sessão</button></div>
 </form>
 <h3>Estatísticas por produto</h3><p class="notice">As visualizações e os cliques são privados e só aparecem nesta administração.</p><div id="statsSummary"></div>
@@ -391,11 +391,15 @@ el('productForm').addEventListener('submit',async e=>{
  const file=el('photo').files[0];
  status('A guardar produto...');
  if(file){
-  if(!file.type.startsWith('image/')){status('Escolhe um ficheiro de imagem.');return;}
+  const ext=(file.name.split('.').pop()||'').replace(/[^a-zA-Z0-9]/g,'').toLowerCase();
+  const mimeByExt={avif:'image/avif',webp:'image/webp',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png'};
+  const allowedExt=Object.keys(mimeByExt);
+  if(!allowedExt.includes(ext)){status('Formato não suportado. Usa AVIF, WebP, JPG ou PNG.');return;}
+  if(file.type && file.type!=='application/octet-stream' && file.type!==mimeByExt[ext]){status('O formato do ficheiro não corresponde à extensão. Escolhe uma imagem AVIF, WebP, JPG ou PNG.');return;}
   if(file.size>5*1024*1024){status('A fotografia deve ter no máximo 5 MB.');return;}
-  const ext=(file.name.split('.').pop()||'jpg').replace(/[^a-zA-Z0-9]/g,'').toLowerCase();
+  const contentType=mimeByExt[ext];
   const path=currentUser.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.'+ext;
-  const {error:uploadError}=await db.storage.from('product-photos').upload(path,file,{upsert:false,contentType:file.type});
+  const {error:uploadError}=await db.storage.from('product-photos').upload(path,file,{upsert:false,contentType});
   if(uploadError){status('Não foi possível carregar a fotografia. Verifica as permissões e tenta novamente.');console.error(uploadError);return;}
   const {data:urlData}=db.storage.from('product-photos').getPublicUrl(path);imageUrl=urlData.publicUrl;
  }
