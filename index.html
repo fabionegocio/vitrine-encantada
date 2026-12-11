@@ -56,6 +56,14 @@ textarea{min-height:90px;resize:vertical}
 .stats-row span:first-child{min-width:0;overflow-wrap:anywhere}
 .stats-muted{font-size:12px;color:#806e79}
 
+.stats-chart{border:1px solid #f0dce5;border-radius:12px;padding:14px;background:#fff;margin:14px 0}
+.stats-chart h4{margin:0 0 8px;color:var(--pink)}
+.stats-chart svg{display:block;width:100%;height:auto;overflow:visible}
+.stats-legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:#806e79;margin-top:8px}
+.stats-legend span{display:inline-flex;align-items:center;gap:6px}
+.stats-dot{display:inline-block;width:10px;height:10px;border-radius:50%}
+
+
 @media(max-width:520px){.admin-item{align-items:flex-start;flex-direction:column}}
 </style>
 </head>
@@ -164,6 +172,20 @@ function renderAdminList(){
  '<div class="admin-item"><span><strong>'+safe(p.name)+'</strong> — '+safe(p.category)+'<br><small>👁 '+(productStats[p.id]?.views||0)+' visualizações · 🖱 '+(productStats[p.id]?.clicks||0)+' cliques</small></span><div class="actions"><button type="button" data-edit="'+safe(p.id)+'">Editar</button><button type="button" class="danger" data-delete="'+safe(p.id)+'">Apagar</button></div></div>'
  ).join(''):'<p>Ainda não adicionaste produtos.</p>';
 }
+function renderDailyChart(rows){
+ const days=[];
+ const now=new Date();
+ for(let i=13;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i);days.push(d.toISOString().slice(0,10));}
+ const totals=Object.fromEntries(days.map(d=>[d,{views:0,clicks:0}]));
+ (rows||[]).forEach(r=>{const key=String(r.stat_date).slice(0,10);if(totals[key]){totals[key].views+=Number(r.views||0);totals[key].clicks+=Number(r.clicks||0);}});
+ const values=days.map(d=>totals[d]);
+ const max=Math.max(1,...values.flatMap(v=>[v.views,v.clicks]));
+ const x=i=>48+i*(550/13), y=v=>172-(v/max)*140;
+ const line=key=>values.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v[key]).toFixed(1)).join(' ');
+ const labels=days.map((d,i)=>i%3===0?'<text x="'+x(i).toFixed(1)+'" y="199" text-anchor="middle" font-size="10" fill="#806e79">'+d.slice(8,10)+'/'+d.slice(5,7)+'</text>':'').join('');
+ const svg='<svg viewBox="0 0 620 215" role="img" aria-label="Evolução diária de visualizações e cliques nos últimos 14 dias"><line x1="48" y1="32" x2="598" y2="32" stroke="#f0dce5"/><line x1="48" y1="102" x2="598" y2="102" stroke="#f0dce5"/><line x1="48" y1="172" x2="598" y2="172" stroke="#d9b2c4"/><text x="40" y="35" text-anchor="end" font-size="10" fill="#806e79">'+max+'</text><text x="40" y="105" text-anchor="end" font-size="10" fill="#806e79">'+Math.round(max/2)+'</text><text x="40" y="175" text-anchor="end" font-size="10" fill="#806e79">0</text><path d="'+line('views')+'" fill="none" stroke="#985675" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="'+line('clicks')+'" fill="none" stroke="#d69a39" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+labels+'</svg>';
+ el('dailyChart').innerHTML=values.some(v=>v.views||v.clicks)?svg+'<div class="stats-legend"><span><i class="stats-dot" style="background:#985675"></i>Visualizações</span><span><i class="stats-dot" style="background:#d69a39"></i>Cliques</span></div>':'<p class="stats-muted">Ainda não há histórico diário. O gráfico será preenchido à medida que a loja receber visualizações e cliques.</p>';
+}
 async function loadProductStats(){
  const {data,error}=await db.from('product_stats').select('product_id,views,clicks');
  if(error){el('statsSummary').textContent='Não foi possível carregar as estatísticas. Confirma as permissões de administrador no Supabase.';console.warn(error);return;}
@@ -179,7 +201,10 @@ async function loadProductStats(){
  const byViews=[...ranked].sort((a,b)=>b.views-a.views||b.clicks-a.clicks).slice(0,5);
  const byClicks=[...ranked].sort((a,b)=>b.clicks-a.clicks||b.views-a.views).slice(0,5);
  const rows=(items,key,label)=>items.length?items.map((p,i)=>'<div class="stats-row"><span>'+(i+1)+'. '+safe(p.name)+'<br><span class="stats-muted">'+p.views+' visualizações · '+p.clicks+' cliques · '+p.ctr.toFixed(1)+'% CTR</span></span><strong>'+p[key]+' '+label+'</strong></div>').join(''):'<p class="stats-muted">Ainda sem dados.</p>';
+ const {data:dailyData,error:dailyError}=await db.from('product_stats_daily').select('stat_date,views,clicks').order('stat_date',{ascending:true});
+ if(dailyError){console.warn('Histórico diário ainda não está disponível',dailyError);}
  el('statsSummary').innerHTML=
+  '<div class="stats-chart"><h4>📈 Evolução dos últimos 14 dias</h4><div id="dailyChart"></div></div>'+
   '<div class="stats-cards">'+
    '<div class="stats-card">Visualizações totais<strong>'+views.toLocaleString('pt-PT')+'</strong></div>'+
    '<div class="stats-card">Cliques totais<strong>'+clicks.toLocaleString('pt-PT')+'</strong></div>'+
@@ -191,6 +216,7 @@ async function loadProductStats(){
    '<div class="stats-ranking"><h4>🖱 Mais clicados</h4>'+rows(byClicks,'clicks','cliques')+'</div>'+
   '</div>'+
   '<p class="stats-muted">CTR = cliques ÷ visualizações. Os rankings mostram até 5 produtos; os valores individuais também aparecem na lista de produtos publicados.</p>';
+ renderDailyChart(dailyError?[]:(dailyData||[]));
  renderAdminList();
 }
 function resetForm(){el('productForm').reset();el('productId').value='';el('saveButton').textContent='Guardar produto';status('');}
